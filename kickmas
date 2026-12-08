@@ -1,0 +1,394 @@
+
+--==================================================
+-- MELEE MASTERY KICK V3
+-- PC + MOBILE
+--==================================================
+
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+--==================================================
+-- CONFIG
+--==================================================
+
+local Config = {
+    MasteryKick = 300,
+    Enabled = true,
+    UpdateInterval = 1
+}
+
+--==================================================
+-- MELEE WHITELIST
+--==================================================
+
+local MeleeStyles = {
+    ["COMBAT"] = true,
+    ["DARK STEP"] = true,
+    ["ELECTRIC"] = true,
+    ["WATER KUNG FU"] = true,
+    ["DRAGON BREATH"] = true,
+    ["SUPERHUMAN"] = true,
+    ["DEATH STEP"] = true,
+    ["SHARKMAN KARATE"] = true,
+    ["ELECTRIC CLAW"] = true,
+    ["DRAGON TALON"] = true,
+    ["GODHUMAN"] = true,
+    ["SANGUINE ART"] = true
+}
+
+--==================================================
+-- CLEAN OLD UI
+--==================================================
+
+local old = playerGui:FindFirstChild("MeleeMasteryKick")
+
+if old then
+    old:Destroy()
+end
+
+--==================================================
+-- CREATE UI
+--==================================================
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "MeleeMasteryKick"
+gui.ResetOnSpawn = false
+gui.Parent = playerGui
+
+local frame = Instance.new("Frame")
+frame.Name = "MainFrame"
+frame.Size = UDim2.fromOffset(310, 195)
+frame.Position = UDim2.new(0, 25, 0.35, 0)
+frame.BackgroundColor3 = Color3.fromRGB(25, 27, 35)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Draggable = true
+frame.Parent = gui
+
+Instance.new("UICorner", frame).CornerRadius =
+    UDim.new(0, 12)
+
+local function createLabel(name, text, pos, size, color)
+    local obj = Instance.new("TextLabel")
+
+    obj.Name = name
+    obj.Text = text
+    obj.Position = pos
+    obj.Size = size
+    obj.BackgroundTransparency = 1
+    obj.TextColor3 = color
+    obj.Font = Enum.Font.GothamBold
+    obj.TextSize = 14
+    obj.Parent = frame
+
+    return obj
+end
+
+createLabel(
+    "Title",
+    "MELEE MASTERY KICK",
+    UDim2.fromOffset(10, 8),
+    UDim2.new(1, -20, 0, 28),
+    Color3.fromRGB(255, 195, 65)
+)
+
+local meleeLabel = createLabel(
+    "Melee",
+    "Melee: Detecting...",
+    UDim2.fromOffset(10, 42),
+    UDim2.new(1, -20, 0, 24),
+    Color3.fromRGB(180, 190, 210)
+)
+
+local masteryLabel = createLabel(
+    "Mastery",
+    "Mastery: Reading...",
+    UDim2.fromOffset(10, 70),
+    UDim2.new(1, -20, 0, 24),
+    Color3.new(1, 1, 1)
+)
+
+local targetLabel = createLabel(
+    "Target",
+    "Target: " .. Config.MasteryKick,
+    UDim2.fromOffset(10, 98),
+    UDim2.new(1, -20, 0, 24),
+    Color3.fromRGB(180, 190, 210)
+)
+
+-- PROGRESS BAR
+
+local barBackground = Instance.new("Frame")
+barBackground.Position = UDim2.fromOffset(12, 130)
+barBackground.Size = UDim2.new(1, -24, 0, 11)
+barBackground.BackgroundColor3 = Color3.fromRGB(55, 58, 70)
+barBackground.BorderSizePixel = 0
+barBackground.Parent = frame
+
+Instance.new("UICorner", barBackground).CornerRadius =
+    UDim.new(0, 5)
+
+local bar = Instance.new("Frame")
+bar.Size = UDim2.fromScale(0, 1)
+bar.BackgroundColor3 = Color3.fromRGB(65, 210, 125)
+bar.BorderSizePixel = 0
+bar.Parent = barBackground
+
+Instance.new("UICorner", bar).CornerRadius =
+    UDim.new(0, 5)
+
+local statusLabel = createLabel(
+    "Status",
+    "Initializing...",
+    UDim2.fromOffset(12, 150),
+    UDim2.new(1, -110, 0, 30),
+    Color3.fromRGB(65, 210, 125)
+)
+
+-- ON / OFF
+
+local toggle = Instance.new("TextButton")
+toggle.Position = UDim2.new(1, -88, 1, -38)
+toggle.Size = UDim2.fromOffset(76, 28)
+toggle.BackgroundColor3 = Color3.fromRGB(45, 160, 95)
+toggle.TextColor3 = Color3.new(1, 1, 1)
+toggle.TextSize = 13
+toggle.Font = Enum.Font.GothamBold
+toggle.Text = "ON"
+toggle.Parent = frame
+
+Instance.new("UICorner", toggle).CornerRadius =
+    UDim.new(0, 6)
+
+toggle.MouseButton1Click:Connect(function()
+    Config.Enabled = not Config.Enabled
+
+    toggle.Text = Config.Enabled and "ON" or "OFF"
+
+    toggle.BackgroundColor3 = Config.Enabled
+        and Color3.fromRGB(45, 160, 95)
+        or Color3.fromRGB(170, 65, 65)
+end)
+
+--==================================================
+-- HELPER
+--==================================================
+
+local function cleanText(text)
+    text = tostring(text or "")
+    text = text:gsub("<[^>]->", "")
+    text = text:upper()
+    return text:match("^%s*(.-)%s*$")
+end
+
+local function findPath(root, path)
+    local current = root
+
+    for _, name in ipairs(path) do
+        if not current then
+            return nil
+        end
+
+        current = current:FindFirstChild(name)
+    end
+
+    return current
+end
+
+local function isVisible(obj)
+    local current = obj
+
+    while current and current ~= playerGui do
+        if current:IsA("GuiObject") and not current.Visible then
+            return false
+        end
+
+        if current:IsA("ScreenGui") and not current.Enabled then
+            return false
+        end
+
+        current = current.Parent
+    end
+
+    return true
+end
+
+--==================================================
+-- DETECT MELEE
+-- SOURCE: Main.Skills.Title
+--==================================================
+
+local function getMelee()
+
+    local label = findPath(playerGui, {
+        "Main",
+        "Skills",
+        "Title"
+    })
+
+    if not label or not label:IsA("TextLabel") then
+        return nil, "Melee title missing"
+    end
+
+    local name = cleanText(label.Text)
+
+    if MeleeStyles[name] then
+        return name
+    end
+
+    return nil, "Unknown style: " .. name
+end
+
+--==================================================
+-- READ MASTERY
+-- PC + MOBILE FALLBACK
+--==================================================
+
+local function getMastery()
+
+    local paths = {
+        {
+            "Main",
+            "Skills",
+            "Level"
+        },
+        {
+            "Main",
+            "MobileMasteryLevel"
+        }
+    }
+
+    local lastError = "Mastery label missing"
+
+    for _, path in ipairs(paths) do
+
+        local label = findPath(playerGui, path)
+
+        if label and label:IsA("TextLabel") then
+
+            if isVisible(label) then
+
+                local raw = cleanText(label.Text)
+
+                local number = raw:match("MASTERY%s*(%d+)")
+
+                if number then
+                    return tonumber(number)
+                end
+
+                lastError = "Invalid mastery: " .. raw
+            end
+        end
+    end
+
+    return nil, lastError
+end
+
+--==================================================
+-- MAIN LOOP
+--==================================================
+
+local kicked = false
+
+while gui.Parent and not kicked do
+
+    task.wait(Config.UpdateInterval)
+
+    if Config.Enabled then
+
+        -- STEP 1: DETECT MELEE
+
+        local melee, meleeError = getMelee()
+
+        if not melee then
+
+            meleeLabel.Text = "Melee: Not detected"
+            masteryLabel.Text = "Mastery: Waiting..."
+
+            statusLabel.Text = "Waiting for Melee..."
+            statusLabel.TextColor3 =
+                Color3.fromRGB(255, 180, 70)
+
+            bar.Size = UDim2.fromScale(0, 1)
+
+            warn("[MeleeKick] " .. tostring(meleeError))
+
+        else
+
+            meleeLabel.Text = "Melee: " .. melee
+
+            -- STEP 2: READ MASTERY
+
+            local mastery, masteryError = getMastery()
+
+            if not mastery then
+
+                masteryLabel.Text = "Mastery: Reading..."
+                statusLabel.Text = "Mastery HUD Error"
+                statusLabel.TextColor3 =
+                    Color3.fromRGB(255, 75, 75)
+
+                warn("[MeleeKick] " .. tostring(masteryError))
+
+            else
+
+                -- STEP 3: PROGRESS
+
+                local target = Config.MasteryKick
+
+                local progress = math.clamp(
+                    mastery / target,
+                    0,
+                    1
+                )
+
+                masteryLabel.Text =
+                    "Mastery: " .. mastery
+
+                targetLabel.Text =
+                    "Target: " .. target
+
+                bar.Size = UDim2.fromScale(progress, 1)
+
+                -- STEP 4: KICK CHECK
+
+                if mastery >= target then
+
+                    kicked = true
+
+                    statusLabel.Text = "TARGET REACHED!"
+                    statusLabel.TextColor3 =
+                        Color3.fromRGB(255, 75, 75)
+
+                    bar.BackgroundColor3 =
+                        Color3.fromRGB(255, 75, 75)
+
+                    task.wait(0.5)
+
+                    player:Kick(
+                        "Melee Mastery reached: " .. mastery
+                    )
+
+                    break
+
+                else
+
+                    statusLabel.Text = string.format(
+                        "Progress: %.1f%%",
+                        progress * 100
+                    )
+
+                    statusLabel.TextColor3 =
+                        Color3.fromRGB(65, 210, 125)
+                end
+            end
+        end
+
+    else
+
+        statusLabel.Text = "MeleeKick: Disabled"
+        statusLabel.TextColor3 =
+            Color3.fromRGB(255, 180, 70)
+    end
+end
