@@ -13,7 +13,7 @@ local playerGui = player:WaitForChild("PlayerGui")
 --==================================================
 
 local Config = {
-    MasteryKick = 300,
+    MasteryKick = 150,
     Enabled = true,
     UpdateInterval = 1
 }
